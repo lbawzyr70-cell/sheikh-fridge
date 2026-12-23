@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ثلاجة الشيخ للتجارة والتبريد</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- خط تجوال العربي الأنيق -->
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ================= الهيدر (رأس الصفحة) ================= -->
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="#" class="brand" onclick="showPage('home')">
+        <img id="site-logo" src="images/logo.png" alt="شعار ثلاجة الشيخ" onerror="this.style.display='none'">
+        <div class="brand-text">
+          <h1 id="store-title">ثلاجة الشيخ</h1>
+          <span>للتجارة والتبريد</span>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <button class="nav-btn active" data-page="home" onclick="showPage('home')">الرئيسية</button>
+        <button class="nav-btn" data-page="shop" onclick="showPage('shop')">الأقسام والمتجر</button>
+        <button class="nav-btn" data-page="offers" onclick="showPage('offers')">العروض الحصرية</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="cart-btn" onclick="toggleCart()">
+          🛒 السلة <span id="cart-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= الصفحة الرئيسية ================= -->
+  <main id="page-home" class="page active">
+    <!-- شريط الهاشتاجات / العروض السريعة (ستوريات) -->
+    <section class="container stories-section">
+      <h2 class="section-title">🔥 العروض السريعة</h2>
+      <div id="stories-container" class="stories-bar">
+        <!-- تضاف من لوحة الإدارة تلقائياً -->
+      </div>
+    </section>
+
+    <!-- البانر الترحيبي -->
+    <section class="hero">
+      <div class="container hero-box">
+        <div class="hero-text">
+          <span class="badge">جودة طازجة يومياً</span>
+          <h2>كل احتياجات بيتك في مكان واحد</h2>
+          <p>خضروات وفواكه، لحوم طازجة، مجمدات، أجبان وألبان، عصاير، وحليب — اطلب الآن ويصلك تأكيد الطلب عبر واتساب.</p>
+          <button class="btn-primary" onclick="showPage('shop')">تصفح الأصناف</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- الأقسام الستة الأساسية -->
+    <section class="container section">
+      <h2 class="section-title">تصفح حسب القسم</h2>
+      <div class="categories-grid">
+        <div class="cat-card" onclick="openCategory('خضروات وفواكه')">
+          <div class="cat-icon">🥦</div>
+          <h3>خضروات وفواكه</h3>
+        </div>
+        <div class="cat-card" onclick="openCategory('لحوم طازجة')">
+          <div class="cat-icon">🥩</div>
+          <h3>لحوم طازجة</h3>
+        </div>
+        <div class="cat-card" onclick="openCategory('مجمدات')">
+          <div class="cat-icon">🧊</div>
+          <h3>مجمدات</h3>
+        </div>
+        <div class="cat-card" onclick="openCategory('أجبان وألبان')">
+          <div class="cat-icon">🧀</div>
+          <h3>أجبان وألبان</h3>
+        </div>
+        <div class="cat-card" onclick="openCategory('عصاير')">
+          <div class="cat-icon">🧃</div>
+          <h3>عصاير</h3>
+        </div>
+        <div class="cat-card" onclick="openCategory('حليب')">
+          <div class="cat-icon">🥛</div>
+          <h3>حليب</h3>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= صفحة المتجر والأقسام ================= -->
+  <section id="page-shop" class="page container section">
+    <div class="shop-header">
+      <h2 class="section-title">المتجر والأصناف</h2>
+      <input type="text" id="search-input" placeholder="ابحث عن صنف..." oninput="renderProducts()" />
+    </div>
+
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterCategory('الكل', this)">الكل</button>
+      <button class="filter-btn" onclick="filterCategory('خضروات وفواكه', this)">خضروات وفواكه</button>
+      <button class="filter-btn" onclick="filterCategory('لحوم طازجة', this)">لحوم طازجة</button>
+      <button class="filter-btn" onclick="filterCategory('مجمدات', this)">مجمدات</button>
+      <button class="filter-btn" onclick="filterCategory('أجبان وألبان', this)">أجبان وألبان</button>
+      <button class="filter-btn" onclick="filterCategory('عصاير', this)">عصاير</button>
+      <button class="filter-btn" onclick="filterCategory('حليب', this)">حليب</button>
+    </div>
+
+    <div id="products-grid" class="products-grid">
+      <!-- تضاف المنتجات من لوحة الإدارة -->
+    </div>
+  </section>
+
+  <!-- ================= صفحة العروض الحصرية ================= -->
+  <section id="page-offers" class="page container section">
+    <h2 class="section-title">العروض الحصرية</h2>
+    <div id="offers-grid" class="offers-grid">
+      <!-- تضاف العروض من لوحة الإدارة -->
+    </div>
+  </section>
+
+  <!-- ================= لوحة الإدارة المستقلة (مخفية عن العميل) ================= -->
+  <section id="page-admin" class="page container section admin-panel">
+    <div class="admin-header">
+      <h2>⚙️ لوحة الإدارة — ثلاجة الشيخ</h2>
+      <button class="btn-secondary" onclick="showPage('home')">العودة للمتجر</button>
+    </div>
+
+    <div class="admin-tabs">
+      <button class="tab-btn active" onclick="switchAdminTab('products', this)">المنتجات</button>
+      <button class="tab-btn" onclick="switchAdminTab('offers', this)">العروض والهاشتاجات</button>
+      <button class="tab-btn" onclick="switchAdminTab('settings', this)">الإعدادات والشعار</button>
+    </div>
+
+    <!-- تبويب إضافة منتج -->
+    <div id="tab-products" class="admin-tab active">
+      <form id="product-form" class="admin-form">
+        <h3>إضافة صنف جديد</h3>
+        <input type="text" id="p-name" placeholder="اسم الصنف (مثال: دجاج مجمد 1000 جرام)" required />
+        <select id="p-category" required>
+          <option value="خضروات وفواكه">خضروات وفواكه</option>
+          <option value="لحوم طازجة">لحوم طازجة</option>
+          <option value="مجمدات">مجمدات</option>
+          <option value="أجبان وألبان">أجبان وألبان</option>
+          <option value="عصاير">عصاير</option>
+          <option value="حليب">حليب</option>
+        </select>
+        <input type="number" id="p-price" placeholder="السعر" step="any" required />
+        <input type="text" id="p-unit" placeholder="الوحدة (مثال: حبة / كيلو / كرتون)" required />
+        <label class="file-label">صورة المنتج:
+          <input type="file" id="p-image" accept="image/*" />
+        </label>
+        <button type="submit" class="btn-primary">حفظ المنتج</button>
+      </form>
+      <div id="admin-products-list" class="admin-list"></div>
+    </div>
+
+    <!-- تبويب العروض والهاشتاجات -->
+    <div id="tab-offers" class="admin-tab">
+      <form id="offer-form" class="admin-form">
+        <h3>إضافة عرض حصري / هاشتاج علوي</h3>
+        <input type="text" id="o-title" placeholder="عنوان العرض (مثال: #عروض_الجمعة)" required />
+        <input type="text" id="o-desc" placeholder="تفاصيل العرض" required />
+        <input type="text" id="o-days" placeholder="مدة العرض (مثال: ساري لمدة 3 أيام)" />
+        <label class="file-label">صورة العرض:
+          <input type="file" id="o-image" accept="image/*" />
+        </label>
+        <button type="submit" class="btn-primary">إضافة العرض</button>
+      </form>
+      <div id="admin-offers-list" class="admin-list"></div>
+    </div>
+
+    <!-- تبويب الإعدادات والشعار -->
+    <div id="tab-settings" class="admin-tab">
+      <form id="settings-form" class="admin-form">
+        <h3>إعدادات المتجر</h3>
+        <label>رقم الواتساب (مع مفتاح الدولة):
+          <input type="text" id="s-phone" value="967771148996" required />
+        </label>
+        <label>تحديث صورة الشعار (اختياري):
+          <input type="file" id="s-logo" accept="image/*" />
+        </label>
+        <button type="submit" class="btn-primary">حفظ الإعدادات</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= السلة الجانبية ================= -->
+  <aside id="cart-drawer" class="cart-drawer">
+    <div class="cart-header">
+      <h3>سلة المشتريات</h3>
+      <button onclick="toggleCart()">✕</button>
+    </div>
+    <div id="cart-items" class="cart-items"></div>
+    <div class="cart-footer">
+      <div class="cart-total">الإجمالي: <span id="cart-total">0</span> ريال</div>
+      <input type="text" id="customer-name" placeholder="اسمك الكريم" />
+      <input type="text" id="customer-address" placeholder="العنوان / الحي" />
+      <button class="btn-whatsapp" onclick="sendToWhatsApp()">إرسال الطلب عبر واتساب</button>
+    </div>
+  </aside>
+
+  <!-- ================= الفوتر ================= -->
+  <footer class="footer">
+    <div class="container footer-content">
+      <div class="footer-brand">
+        <img id="footer-logo" src="images/logo.png" alt="شعار ثلاجة الشيخ" onerror="this.style.display='none'">
+        <div>
+          <strong>ثلاجة الشيخ للتجارة والتبريد</strong>
+          <p>للطلب والاستفسار: 771148996</p>
+        </div>
+      </div>
+      <!-- رابط مخفي/هادئ لدخول الإدارة -->
+      <button class="admin-entry" onclick="openAdmin()">🔒 الإدارة</button>
+    </div>
+  </footer>
+
+ 
+  
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="script.js"></script>
+</body>
+</html>
