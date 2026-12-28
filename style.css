@@ -116,3 +116,91 @@ body { background: var(--bg); color: var(--dark); line-height: 1.6; }
 .footer-brand img { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; background: var(--white); }
 .admin-entry { background: rgba(255,255,255,0.08); color: #ccc; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
 .admin-entry:hover { color: var(--white); background: var(--primary); }
+/* ================= مربعات صور المنتجات المرتبة ================= */
+.product-card .product-img-box,
+.product-card .img-box {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f4f6f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.product-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 10px;
+  display: block;
+}
+
+/* ================= تحسين عرض المنتجات على الجوال ================= */
+@media (max-width: 768px) {
+  #products-grid,
+  .products-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .products-grid .product-card {
+    padding: 8px !important;
+  }
+  .products-grid .product-card h3,
+  .products-grid .product-card h4 {
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+    margin: 6px 0 !important;
+  }
+  .products-grid .product-card button {
+    font-size: 12px !important;
+    padding: 6px 8px !important;
+    width: 100%;
+  }
+}
+
+@media (min-width: 500px) and (max-width: 768px) {
+  #products-grid,
+  .products-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+
+/* ================= سجل الطلبات والفواتير في الإدارة ================= */
+.orders-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.admin-orders-list {
+  display: grid;
+  gap: 12px;
+}
+
+.order-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.order-card-meta {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.order-card-actions {
+  display: flex;
+  gap: 8px;
+}
