@@ -206,6 +206,18 @@
       <div class="cart-total">الإجمالي: <span id="cart-total">0</span> ريال</div>
       <input type="text" id="customer-name" placeholder="اسمك الكريم" />
       <input type="text" id="customer-address" placeholder="العنوان / الحي" />
+      <label for="payment-method">طريقة الدفع</label>
+<select id="payment-method" class="form-control">
+  <option value="cod">الدفع عند الاستلام</option>
+  <option value="bank_transfer">تحويل بنكي</option>
+</select>
+
+<div id="bank-transfer-box" style="display:none; margin-top:10px; padding:10px; border:1px solid #fecaca; background:#fef2f2; border-radius:8px; font-size:13px;">
+  <strong>بيانات التحويل البنكي:</strong><br>
+  البنك: [اكتب اسم البنك]<br>
+  رقم الحساب / الآيبان: [اكتب رقم الحساب]<br>
+  باسم: ثلاجة الشيخ للتجارة والتبريد
+</div>
       <button class="btn-whatsapp" onclick="sendToWhatsApp()">إرسال الطلب عبر واتساب</button>
     </div>
   </aside>
@@ -229,6 +241,34 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  order_number text unique not null,
+  created_at timestamptz not null default now(),
+  date_str text,
+  time_str text,
+  customer_name text not null,
+  customer_address text not null,
+  phone text,
+  payment_method text not null default 'cod',
+  payment_label text not null default 'الدفع عند الاستلام',
+  total numeric not null default 0,
+  items jsonb not null default '[]'::jsonb
+);
+
+alter table public.orders enable row level security;
+
+create policy "Allow public insert orders"
+on public.orders
+for insert
+to anon, authenticated
+with check (true);
+
+create policy "Allow public read orders"
+on public.orders
+for select
+to anon, authenticated
+using (true);
   <script src="script.js"></script>
 </body>
 </html>
