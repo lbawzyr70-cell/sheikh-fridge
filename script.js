@@ -11,6 +11,28 @@ let cart = [];
 let currentCategory = 'الكل';
 let whatsappNumber = '967771148996';
 let isAuthenticated = false;
+let latestAdminOrders = [];
+
+const PAYMENT_LABELS = {
+  cod: 'الدفع عند الاستلام',
+  bank_transfer: 'تحويل بنكي'
+};
+
+function getSelectedPaymentMethod() {
+  const select = document.getElementById('payment-method');
+  const value = select?.value === 'bank_transfer' ? 'bank_transfer' : 'cod';
+  return {
+    paymentMethod: value,
+    paymentLabel: PAYMENT_LABELS[value]
+  };
+}
+
+function toggleBankTransferBox() {
+  const select = document.getElementById('payment-method');
+  const box = document.getElementById('bank-transfer-box');
+  if (!select || !box) return;
+  box.style.display = select.value === 'bank_transfer' ? 'block' : 'none';
+}
 
 function applySettingsUI(settings) {
   if (!settings) return;
@@ -44,7 +66,10 @@ async function loadAllData() {
 
   renderOffers();
   renderProducts();
-  if (isAuthenticated) renderAdminLists();
+  if (isAuthenticated) {
+    renderAdminLists();
+    await renderAdminOrders();
+  }
 }
 
 // ================= التنقل بين الصفحات =================
@@ -55,6 +80,7 @@ function showPage(pageId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (pageId === 'shop') renderProducts();
   if (pageId === 'offers') renderOffers();
+  if (pageId === 'admin' && isAuthenticated) renderAdminOrders();
 }
 
 function openCategory(cat) {
@@ -89,7 +115,7 @@ function renderProducts() {
 
   grid.innerHTML = filtered.map(p => `
     <div class="product-card">
-      <img src="${p.image_url || p.image || 'images/logo.png'}" alt="${p.name}" />
+      <img src="${p.image_url || p.image || './logo.png'}" alt="${p.name}" />
       <div class="card-body">
         <span class="card-cat">${p.category}</span>
         <h3>${p.name}</h3>
@@ -113,14 +139,14 @@ function renderOffers() {
 
   stories.innerHTML = offers.map(o => `
     <div class="story-card" onclick="showPage('offers')">
-      <img src="${o.image_url || o.image || 'images/logo.png'}" alt="${o.title}" />
+      <img src="${o.image_url || o.image || './logo.png'}" alt="${o.title}" />
       <span>${o.title}</span>
     </div>
   `).join('');
 
   grid.innerHTML = offers.map(o => `
     <div class="offer-card">
-      <img src="${o.image_url || o.image || 'images/logo.png'}" alt="${o.title}" />
+      <img src="${o.image_url || o.image || './logo.png'}" alt="${o.title}" />
       <div class="card-body">
         <span class="card-cat">${o.days || 'عرض حصري'}</span>
         <h3>${o.title}</h3>
@@ -130,7 +156,7 @@ function renderOffers() {
   `).join('');
 }
 
-// ================= السلة والواتساب =================
+// ================= السلة =================
 function toggleCart() {
   document.getElementById('cart-drawer').classList.toggle('open');
 }
@@ -175,21 +201,6 @@ function updateCartUI() {
     `).join('');
 }
 
-function sendToWhatsApp() {
-  if (cart.length === 0) return alert('السلة فارغة!');
-  const name = document.getElementById('customer-name').value || 'عميل';
-  const address = document.getElementById('customer-address').value || 'لم يُحدد';
-  let msg = `مرحباً ثلاجة الشيخ، طلب جديد:\nالاسم: ${name}\nالعنوان: ${address}\n\nالأصناف:\n`;
-  let total = 0;
-  cart.forEach(i => {
-    const sub = i.price * i.qty;
-    total += sub;
-    msg += `- ${i.name} (${i.qty} ${i.unit}) = ${sub} ريال\n`;
-  });
-  msg += `\nالإجمالي: ${total} ريال`;
-  window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
-}
-
 // ================= لوحة الإدارة ورفع الصور =================
 async function openAdmin() {
   const { data: sessionData } = await sb.auth.getSession();
@@ -197,6 +208,7 @@ async function openAdmin() {
     isAuthenticated = true;
     showPage('admin');
     renderAdminLists();
+    await renderAdminOrders();
     return;
   }
 
@@ -216,6 +228,7 @@ async function openAdmin() {
   isAuthenticated = true;
   showPage('admin');
   renderAdminLists();
+  await renderAdminOrders();
 }
 
 function switchAdminTab(tab, el) {
@@ -223,6 +236,7 @@ function switchAdminTab(tab, el) {
   document.getElementById('tab-' + tab).classList.add('active');
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   el.classList.add('active');
+  if (tab === 'orders') renderAdminOrders();
 }
 
 async function uploadMedia(fileInput, folder) {
@@ -244,7 +258,7 @@ document.getElementById('product-form').addEventListener('submit', async e => {
       category: document.getElementById('p-category').value,
       price: parseFloat(document.getElementById('p-price').value),
       unit: document.getElementById('p-unit').value.trim(),
-      image_url: imageUrl || 'images/logo.png'
+      image_url: imageUrl || './logo.png'
     };
 
     const { error } = await sb.from('products').insert([newProduct]);
@@ -266,7 +280,7 @@ document.getElementById('offer-form').addEventListener('submit', async e => {
       title: document.getElementById('o-title').value.trim(),
       description: document.getElementById('o-desc').value.trim(),
       days: document.getElementById('o-days').value.trim(),
-      image_url: imageUrl || 'images/logo.png'
+      image_url: imageUrl || './logo.png'
     };
 
     const { error } = await sb.from('offers').insert([newOffer]);
@@ -329,12 +343,13 @@ function renderAdminLists() {
 
 // تشغيل أولي عند فتح الموقع
 loadAllData();
+
 /* ================= الفواتير والطلبات والواتساب (ثلاجة الشيخ) ================= */
-const ORDERS_STORAGE_KEY = "sheikh_orders_history_v1";
+const ORDERS_STORAGE_KEY = 'sheikh_orders_history_v1';
 
 function getSavedOrders() {
   try {
-    return JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || "[]");
+    return JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
   } catch {
     return [];
   }
@@ -344,49 +359,106 @@ function saveOrderToHistory(order) {
   const orders = getSavedOrders();
   orders.unshift(order);
   localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-  renderAdminOrders();
+}
+
+async function saveOrderEverywhere(order) {
+  saveOrderToHistory(order);
+
+  try {
+    const { error } = await sb.from('orders').insert([
+      {
+        order_number: order.orderNumber,
+        date_str: order.dateStr,
+        time_str: order.timeStr,
+        customer_name: order.customerName,
+        customer_address: order.customerAddress,
+        phone: order.phone || '',
+        payment_method: order.paymentMethod || 'cod',
+        payment_label: order.paymentLabel || PAYMENT_LABELS.cod,
+        total: Number(order.total) || 0,
+        items: Array.isArray(order.items) ? order.items : []
+      }
+    ]);
+    if (error) {
+      console.error('خطأ في حفظ الطلب في Supabase:', error);
+    }
+  } catch (err) {
+    console.error('تعذر الاتصال بـ Supabase لحفظ الطلب:', err);
+  }
+}
+
+async function fetchAdminOrders() {
+  const localOrders = getSavedOrders();
+
+  try {
+    const { data, error } = await sb
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error || !Array.isArray(data)) {
+      return localOrders;
+    }
+
+    return data.map(row => ({
+      orderNumber: row.order_number,
+      dateStr: row.date_str,
+      timeStr: row.time_str,
+      customerName: row.customer_name,
+      customerAddress: row.customer_address,
+      phone: row.phone,
+      paymentMethod: row.payment_method || 'cod',
+      paymentLabel:
+        row.payment_label || PAYMENT_LABELS[row.payment_method] || PAYMENT_LABELS.cod,
+      total: Number(row.total) || 0,
+      items: Array.isArray(row.items) ? row.items : []
+    }));
+  } catch {
+    return localOrders;
+  }
 }
 
 function getLogoDataUrlFromDom() {
   const img =
-    document.getElementById("site-logo") ||
-    document.querySelector(".logo img") ||
-    document.querySelector("header img") ||
+    document.getElementById('site-logo') ||
+    document.querySelector('.logo img') ||
+    document.querySelector('header img') ||
     document.querySelector("img[alt*='شعار']") ||
     document.querySelector("img[alt*='logo' i]");
 
   if (img && img.complete && img.naturalWidth > 0) {
     try {
-      const canvas = document.createElement("canvas");
+      const canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0);
-      return canvas.toDataURL("image/png");
+      return canvas.toDataURL('image/png');
     } catch {
-      const src = img.currentSrc || img.getAttribute("src") || img.src || "";
+      const src = img.currentSrc || img.getAttribute('src') || img.src || '';
       if (src) return new URL(src, window.location.origin).href;
     }
   }
 
-  const svgEl = document.querySelector("header svg, .logo svg");
+  const svgEl = document.querySelector('header svg, .logo svg');
   if (svgEl) {
     const xml = new XMLSerializer().serializeToString(svgEl);
-    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
   }
 
-  return "";
+  return '';
 }
 
 async function waitForInvoiceImages(container) {
-  const imgs = Array.from(container.querySelectorAll("img"));
+  const imgs = Array.from(container.querySelectorAll('img'));
   await Promise.all(
-    imgs.map((img) => {
+    imgs.map(img => {
       if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         const done = () => resolve();
-        img.addEventListener("load", done, { once: true });
-        img.addEventListener("error", done, { once: true });
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
         setTimeout(done, 2500);
       });
     })
@@ -394,16 +466,28 @@ async function waitForInvoiceImages(container) {
 }
 
 async function downloadInvoicePDF(order) {
-  if (!order || typeof html2pdf === "undefined") return;
+  if (!order || typeof html2pdf === 'undefined') return;
 
-  const brandRed = "#c81e1e";
-  const brandRedSoft = "#fef2f2";
-  const siteUrl = window.location.hostname || "sheikh-222.vercel.app";
+  const brandRed = '#c81e1e';
+  const brandRedSoft = '#fef2f2';
+  const siteUrl = window.location.hostname || 'sheikh-222.vercel.app';
   const storeName =
-    document.getElementById("store-title")?.textContent.trim() || "ثلاجة الشيخ";
+    document.getElementById('store-title')?.textContent.trim() || 'ثلاجة الشيخ';
   const logoSrc = getLogoDataUrlFromDom();
   const phone =
-    order.phone || document.getElementById("s-phone")?.value.trim() || "967771148996";
+    order.phone || document.getElementById('s-phone')?.value.trim() || whatsappNumber;
+
+  const paymentMethod = order.paymentMethod === 'bank_transfer' ? 'bank_transfer' : 'cod';
+  const paymentLabel = order.paymentLabel || PAYMENT_LABELS[paymentMethod];
+
+  const paymentNoteHtml =
+    paymentMethod === 'bank_transfer'
+      ? `<div style="margin-top:12px; padding:10px 12px; border:1px solid #fecaca; background:${brandRedSoft}; border-radius:8px; font-size:13px;">
+           <strong style="color:${brandRed};">ملاحظة التحويل البنكي:</strong> يرجى إرفاق إشعار التحويل عبر واتساب لتأكيد الطلب.
+         </div>`
+      : `<div style="margin-top:12px; padding:10px 12px; border:1px solid #e5e7eb; background:#f9fafb; border-radius:8px; font-size:13px;">
+           <strong>الدفع عند الاستلام:</strong> يُدفع المبلغ للمندوب عند تسليم الطلب.
+         </div>`;
 
   const rowsHtml = (order.items || [])
     .map((item, idx) => {
@@ -420,21 +504,21 @@ async function downloadInvoicePDF(order) {
         </tr>
       `;
     })
-    .join("");
+    .join('');
 
-  const invoiceDiv = document.createElement("div");
-  invoiceDiv.dir = "rtl";
+  const invoiceDiv = document.createElement('div');
+  invoiceDiv.dir = 'rtl';
   invoiceDiv.style.fontFamily = "'Tajawal', sans-serif";
-  invoiceDiv.style.padding = "20px";
-  invoiceDiv.style.color = "#1f2937";
-  invoiceDiv.style.background = "#fff";
+  invoiceDiv.style.padding = '20px';
+  invoiceDiv.style.color = '#1f2937';
+  invoiceDiv.style.background = '#fff';
 
   invoiceDiv.innerHTML = `
     <div style="text-align:center; border-bottom:3px solid ${brandRed}; padding-bottom:15px; margin-bottom:20px;">
       ${
         logoSrc
           ? `<img src="${logoSrc}" alt="شعار ${storeName}" style="height:82px; width:auto; max-width:190px; object-fit:contain; margin:0 auto 10px; display:block;">`
-          : ""
+          : ''
       }
       <h2 style="margin:0; color:${brandRed}; font-size:24px;">${storeName} للتجارة والتبريد</h2>
       <div style="margin-top:6px; font-size:13px; color:${brandRed}; font-weight:700;">
@@ -454,6 +538,7 @@ async function downloadInvoicePDF(order) {
       <div>
         <strong style="color:${brandRed};">العميل:</strong> ${order.customerName}<br>
         <strong style="color:${brandRed};">العنوان:</strong> ${order.customerAddress}<br>
+        <strong style="color:${brandRed};">طريقة الدفع:</strong> ${paymentLabel}<br>
         <strong style="color:${brandRed};">المصدر:</strong> ${siteUrl}
       </div>
     </div>
@@ -475,6 +560,8 @@ async function downloadInvoicePDF(order) {
       الإجمالي الكلي: ${order.total} ريال
     </div>
 
+    ${paymentNoteHtml}
+
     <div style="text-align:center; margin-top:26px; font-size:12px; color:#555; border-top:1px dashed ${brandRed}; padding-top:10px;">
       شكراً لتسوقكم من ${storeName} للتجارة والتبريد (${siteUrl}) — للتواصل: ${phone}
     </div>
@@ -487,9 +574,9 @@ async function downloadInvoicePDF(order) {
       .set({
         margin: 10,
         filename: `فاتورة_${order.orderNumber}.pdf`,
-        image: { type: "jpeg", quality: 0.98 },
+        image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, allowTaint: true, logging: false },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       })
       .from(invoiceDiv)
       .save();
@@ -498,11 +585,13 @@ async function downloadInvoicePDF(order) {
   }
 }
 
-function renderAdminOrders() {
-  const container = document.getElementById("admin-orders-list");
+async function renderAdminOrders() {
+  const container = document.getElementById('admin-orders-list');
   if (!container) return;
 
-  const orders = getSavedOrders();
+  const orders = await fetchAdminOrders();
+  latestAdminOrders = orders;
+
   if (!orders.length) {
     container.innerHTML = `<p>لا توجد طلبات محفوظة بعد.</p>`;
     return;
@@ -510,12 +599,13 @@ function renderAdminOrders() {
 
   container.innerHTML = orders
     .map(
-      (o) => `
+      o => `
       <div class="order-card">
         <div class="order-card-meta">
           <strong>رقم الطلب:</strong> ${o.orderNumber} | <strong>الإجمالي:</strong> ${o.total} ريال<br>
           <strong>العميل:</strong> ${o.customerName} — ${o.customerAddress}<br>
-          <small>${o.dateStr} - ${o.timeStr}</small>
+          <strong>طريقة الدفع:</strong> ${o.paymentLabel || PAYMENT_LABELS.cod}<br>
+          <small>${o.dateStr || ''} - ${o.timeStr || ''}</small>
         </div>
         <div class="order-card-actions">
           <button type="button" class="btn-primary" onclick="reprintOrderInvoice('${o.orderNumber}')">📄 طباعة / PDF</button>
@@ -523,40 +613,43 @@ function renderAdminOrders() {
       </div>
     `
     )
-    .join("");
+    .join('');
 }
 
 function reprintOrderInvoice(orderNumber) {
-  const order = getSavedOrders().find((o) => o.orderNumber === orderNumber);
+  const order =
+    latestAdminOrders.find(o => o.orderNumber === orderNumber) ||
+    getSavedOrders().find(o => o.orderNumber === orderNumber);
   if (order) downloadInvoicePDF(order);
 }
 
 async function sendToWhatsApp() {
   if (!Array.isArray(cart) || cart.length === 0) {
-    alert("السلة فارغة! أضف منتجات أولاً.");
+    alert('السلة فارغة! أضف منتجات أولاً.');
     return;
   }
 
-  const customerName = document.getElementById("customer-name")?.value.trim() || "عميل";
-  const customerAddress = document.getElementById("customer-address")?.value.trim() || "غير محدد";
-  const phone = document.getElementById("s-phone")?.value.trim() || "967771148996";
-  const siteUrl = window.location.hostname || "sheikh-222.vercel.app";
+  const customerName = document.getElementById('customer-name')?.value.trim() || 'عميل';
+  const customerAddress = document.getElementById('customer-address')?.value.trim() || 'غير محدد';
+  const phone = document.getElementById('s-phone')?.value.trim() || whatsappNumber;
+  const siteUrl = window.location.hostname || 'sheikh-222.vercel.app';
+  const { paymentMethod, paymentLabel } = getSelectedPaymentMethod();
 
   const now = new Date();
   const orderNumber =
-    "SH-" +
+    'SH-' +
     now.getFullYear().toString().slice(-2) +
-    String(now.getMonth() + 1).padStart(2, "0") +
-    String(now.getDate()).padStart(2, "0") +
-    "-" +
+    String(now.getMonth() + 1).padStart(2, '0') +
+    String(now.getDate()).padStart(2, '0') +
+    '-' +
     Math.floor(1000 + Math.random() * 9000);
 
-  const dateStr = now.toLocaleDateString("ar-YE");
-  const timeStr = now.toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit" });
+  const dateStr = now.toLocaleDateString('ar-YE');
+  const timeStr = now.toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' });
 
   let total = 0;
-  let whatsappItems = "";
-  const itemsSnapshot = cart.map((item) => {
+  let whatsappItems = '';
+  const itemsSnapshot = cart.map(item => {
     const qty = Number(item.qty || item.quantity || 1);
     const price = Number(item.price) || 0;
     const subtotal = qty * price;
@@ -572,11 +665,13 @@ async function sendToWhatsApp() {
     customerName,
     customerAddress,
     phone,
+    paymentMethod,
+    paymentLabel,
     total,
     items: itemsSnapshot
   };
 
-  saveOrderToHistory(orderRecord);
+  await saveOrderEverywhere(orderRecord);
   await downloadInvoicePDF(orderRecord);
 
   const msg =
@@ -587,13 +682,21 @@ async function sendToWhatsApp() {
     `----------------------%0A` +
     `الاسم: ${customerName}%0A` +
     `العنوان: ${customerAddress}%0A` +
+    `طريقة الدفع: ${paymentLabel}%0A` +
     `----------------------%0A` +
     `${whatsappItems}` +
     `----------------------%0A` +
     `*الإجمالي: ${total} ريال*%0A` +
     `(تم تحميل الفاتورة PDF على الجهاز)`;
 
-  window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
+  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
 }
 
-document.addEventListener("DOMContentLoaded", renderAdminOrders);
+document.addEventListener('DOMContentLoaded', () => {
+  const paymentSelect = document.getElementById('payment-method');
+  if (paymentSelect) {
+    paymentSelect.addEventListener('change', toggleBankTransferBox);
+    toggleBankTransferBox();
+  }
+  renderAdminOrders();
+});
