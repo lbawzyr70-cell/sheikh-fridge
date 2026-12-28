@@ -329,16 +329,6 @@ function renderAdminLists() {
 
 // تشغيل أولي عند فتح الموقع
 loadAllData();
-const ORDERS_STORAGE_KEY = "sheikh_orders_history_v1";
-
-function getSavedOrders() {
-  try {
-    return JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
 /* ================= الفواتير والطلبات والواتساب (ثلاجة الشيخ) ================= */
 const ORDERS_STORAGE_KEY = "sheikh_orders_history_v1";
 
