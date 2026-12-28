@@ -339,6 +339,17 @@ function getSavedOrders() {
   }
 }
 
+/* ================= الفواتير والطلبات والواتساب (ثلاجة الشيخ) ================= */
+const ORDERS_STORAGE_KEY = "sheikh_orders_history_v1";
+
+function getSavedOrders() {
+  try {
+    return JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
 function saveOrderToHistory(order) {
   const orders = getSavedOrders();
   orders.unshift(order);
@@ -346,11 +357,40 @@ function saveOrderToHistory(order) {
   renderAdminOrders();
 }
 
+async function resolveLogoForInvoice() {
+  const logoImg = document.getElementById("site-logo");
+  const fallbackSrc = logoImg?.getAttribute("src") || "images/logo.png";
+  const currentSrc = logoImg?.currentSrc || logoImg?.src || fallbackSrc;
+
+  if (!currentSrc) return "";
+  if (currentSrc.startsWith("data:image/")) return currentSrc;
+
+  try {
+    const response = await fetch(currentSrc, { mode: "cors" });
+    if (!response.ok) throw new Error("Logo fetch failed");
+    const blob = await response.blob();
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return currentSrc;
+  }
+}
+
 async function downloadInvoicePDF(order) {
   if (!order || typeof html2pdf === "undefined") return;
 
-  const logoSrc = document.getElementById("site-logo")?.src || "";
-  const phone = order.phone || document.getElementById("s-phone")?.value.trim() || "967771148996";
+  const brandRed = "#c81e1e";
+  const brandRedSoft = "#fef2f2";
+  const siteUrl = window.location.hostname || "sheikh-222.vercel.app";
+  const storeName =
+    document.getElementById("store-title")?.textContent.trim() || "ثلاجة الشيخ";
+  const logoDataOrSrc = await resolveLogoForInvoice();
+  const phone =
+    order.phone || document.getElementById("s-phone")?.value.trim() || "967771148996";
 
   const rowsHtml = (order.items || [])
     .map((item, idx) => {
@@ -359,11 +399,11 @@ async function downloadInvoicePDF(order) {
       const subtotal = qty * price;
       return `
         <tr>
-          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${idx + 1}</td>
-          <td style="border:1px solid #ddd;padding:8px;">${item.name}</td>
-          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${qty}</td>
-          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${price}</td>
-          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${subtotal}</td>
+          <td style="border:1px solid #e5c4c4;padding:8px;text-align:center;">${idx + 1}</td>
+          <td style="border:1px solid #e5c4c4;padding:8px;">${item.name}</td>
+          <td style="border:1px solid #e5c4c4;padding:8px;text-align:center;">${qty}</td>
+          <td style="border:1px solid #e5c4c4;padding:8px;text-align:center;">${price}</td>
+          <td style="border:1px solid #e5c4c4;padding:8px;text-align:center;">${subtotal}</td>
         </tr>
       `;
     })
@@ -373,50 +413,57 @@ async function downloadInvoicePDF(order) {
   invoiceDiv.dir = "rtl";
   invoiceDiv.style.fontFamily = "'Tajawal', sans-serif";
   invoiceDiv.style.padding = "20px";
-  invoiceDiv.style.color = "#222";
+  invoiceDiv.style.color = "#1f2937";
   invoiceDiv.style.background = "#fff";
 
   invoiceDiv.innerHTML = `
-    <div style="text-align:center; border-bottom:2px solid #0b5ed7; padding-bottom:15px; margin-bottom:20px;">
-      ${logoSrc ? `<img src="${logoSrc}" style="max-height:70px; margin-bottom:8px;" crossorigin="anonymous">` : ""}
-      <h2 style="margin:0; color:#0b5ed7;">ثلاجة الشيخ للتجارة والتبريد</h2>
-      <p style="margin:6px 0 0; font-size:14px; background:#eef5ff; display:inline-block; padding:4px 14px; border-radius:20px; font-weight:bold;">
+    <div style="text-align:center; border-bottom:3px solid ${brandRed}; padding-bottom:15px; margin-bottom:20px;">
+      ${
+        logoDataOrSrc
+          ? `<img src="${logoDataOrSrc}" alt="شعار ${storeName}" style="max-height:78px; max-width:180px; object-fit:contain; margin:0 auto 8px; display:block;" crossorigin="anonymous">`
+          : ""
+      }
+      <h2 style="margin:0; color:${brandRed}; font-size:24px;">${storeName} للتجارة والتبريد</h2>
+      <div style="margin-top:6px; font-size:13px; color:${brandRed}; font-weight:700;">
+        الموقع الإلكتروني: ${siteUrl}
+      </div>
+      <p style="margin:8px 0 0; font-size:14px; background:${brandRedSoft}; color:${brandRed}; border:1px solid #fecaca; display:inline-block; padding:4px 14px; border-radius:20px; font-weight:bold;">
         فاتورة طلب إلكتروني
       </p>
     </div>
 
     <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-size:14px; line-height:1.8;">
       <div>
-        <strong>رقم الطلب:</strong> ${order.orderNumber}<br>
-        <strong>التاريخ:</strong> ${order.dateStr}<br>
-        <strong>الوقت:</strong> ${order.timeStr}
+        <strong style="color:${brandRed};">رقم الطلب:</strong> ${order.orderNumber}<br>
+        <strong style="color:${brandRed};">التاريخ:</strong> ${order.dateStr}<br>
+        <strong style="color:${brandRed};">الوقت:</strong> ${order.timeStr}
       </div>
       <div>
-        <strong>العميل:</strong> ${order.customerName}<br>
-        <strong>العنوان:</strong> ${order.customerAddress}<br>
-        <strong>نوع الطلب:</strong> طلب إلكتروني
+        <strong style="color:${brandRed};">العميل:</strong> ${order.customerName}<br>
+        <strong style="color:${brandRed};">العنوان:</strong> ${order.customerAddress}<br>
+        <strong style="color:${brandRed};">المصدر:</strong> ${siteUrl}
       </div>
     </div>
 
     <table style="width:100%; border-collapse:collapse; font-size:14px; margin-bottom:20px;">
       <thead>
-        <tr style="background:#f1f5f9;">
-          <th style="border:1px solid #ddd;padding:8px;">#</th>
-          <th style="border:1px solid #ddd;padding:8px;text-align:right;">الصنف</th>
-          <th style="border:1px solid #ddd;padding:8px;">الكمية</th>
-          <th style="border:1px solid #ddd;padding:8px;">السعر</th>
-          <th style="border:1px solid #ddd;padding:8px;">الإجمالي</th>
+        <tr style="background:${brandRed}; color:#fff;">
+          <th style="border:1px solid ${brandRed};padding:8px;">#</th>
+          <th style="border:1px solid ${brandRed};padding:8px;text-align:right;">الصنف</th>
+          <th style="border:1px solid ${brandRed};padding:8px;">الكمية</th>
+          <th style="border:1px solid ${brandRed};padding:8px;">السعر</th>
+          <th style="border:1px solid ${brandRed};padding:8px;">الإجمالي</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
     </table>
 
-    <div style="text-align:left; font-size:18px; font-weight:bold; color:#0b5ed7; margin-top:10px;">
+    <div style="text-align:left; font-size:18px; font-weight:bold; color:${brandRed}; background:${brandRedSoft}; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; margin-top:10px;">
       الإجمالي الكلي: ${order.total} ريال
     </div>
 
-    <div style="text-align:center; margin-top:30px; font-size:12px; color:#666; border-top:1px dashed #ccc; padding-top:10px;">
-      شكراً لتسوقكم من ثلاجة الشيخ للتجارة والتبريد — للتواصل: ${phone}
+    <div style="text-align:center; margin-top:26px; font-size:12px; color:#555; border-top:1px dashed ${brandRed}; padding-top:10px;">
+      شكراً لتسوقكم من ${storeName} للتجارة والتبريد (${siteUrl}) — للتواصل: ${phone}
     </div>
   `;
 
@@ -427,7 +474,7 @@ async function downloadInvoicePDF(order) {
         margin: 10,
         filename: `فاتورة_${order.orderNumber}.pdf`,
         image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
+        html2canvas: { scale: 2, useCORS: true, allowTaint: true },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
       })
       .from(invoiceDiv)
@@ -479,6 +526,7 @@ async function sendToWhatsApp() {
   const customerName = document.getElementById("customer-name")?.value.trim() || "عميل";
   const customerAddress = document.getElementById("customer-address")?.value.trim() || "غير محدد";
   const phone = document.getElementById("s-phone")?.value.trim() || "967771148996";
+  const siteUrl = window.location.hostname || "sheikh-222.vercel.app";
 
   const now = new Date();
   const orderNumber =
@@ -519,6 +567,7 @@ async function sendToWhatsApp() {
 
   const msg =
     `*طلب إلكتروني جديد - ثلاجة الشيخ*%0A` +
+    `الموقع: ${siteUrl}%0A` +
     `رقم الطلب: *${orderNumber}*%0A` +
     `التاريخ: ${dateStr} | الوقت: ${timeStr}%0A` +
     `----------------------%0A` +
