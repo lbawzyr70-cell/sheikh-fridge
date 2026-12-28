@@ -329,3 +329,208 @@ function renderAdminLists() {
 
 // تشغيل أولي عند فتح الموقع
 loadAllData();
+const ORDERS_STORAGE_KEY = "sheikh_orders_history_v1";
+
+function getSavedOrders() {
+  try {
+    return JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveOrderToHistory(order) {
+  const orders = getSavedOrders();
+  orders.unshift(order);
+  localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+  renderAdminOrders();
+}
+
+async function downloadInvoicePDF(order) {
+  if (!order || typeof html2pdf === "undefined") return;
+
+  const logoSrc = document.getElementById("site-logo")?.src || "";
+  const phone = order.phone || document.getElementById("s-phone")?.value.trim() || "967771148996";
+
+  const rowsHtml = (order.items || [])
+    .map((item, idx) => {
+      const qty = Number(item.qty || item.quantity || 1);
+      const price = Number(item.price) || 0;
+      const subtotal = qty * price;
+      return `
+        <tr>
+          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${idx + 1}</td>
+          <td style="border:1px solid #ddd;padding:8px;">${item.name}</td>
+          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${qty}</td>
+          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${price}</td>
+          <td style="border:1px solid #ddd;padding:8px;text-align:center;">${subtotal}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const invoiceDiv = document.createElement("div");
+  invoiceDiv.dir = "rtl";
+  invoiceDiv.style.fontFamily = "'Tajawal', sans-serif";
+  invoiceDiv.style.padding = "20px";
+  invoiceDiv.style.color = "#222";
+  invoiceDiv.style.background = "#fff";
+
+  invoiceDiv.innerHTML = `
+    <div style="text-align:center; border-bottom:2px solid #0b5ed7; padding-bottom:15px; margin-bottom:20px;">
+      ${logoSrc ? `<img src="${logoSrc}" style="max-height:70px; margin-bottom:8px;" crossorigin="anonymous">` : ""}
+      <h2 style="margin:0; color:#0b5ed7;">ثلاجة الشيخ للتجارة والتبريد</h2>
+      <p style="margin:6px 0 0; font-size:14px; background:#eef5ff; display:inline-block; padding:4px 14px; border-radius:20px; font-weight:bold;">
+        فاتورة طلب إلكتروني
+      </p>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-size:14px; line-height:1.8;">
+      <div>
+        <strong>رقم الطلب:</strong> ${order.orderNumber}<br>
+        <strong>التاريخ:</strong> ${order.dateStr}<br>
+        <strong>الوقت:</strong> ${order.timeStr}
+      </div>
+      <div>
+        <strong>العميل:</strong> ${order.customerName}<br>
+        <strong>العنوان:</strong> ${order.customerAddress}<br>
+        <strong>نوع الطلب:</strong> طلب إلكتروني
+      </div>
+    </div>
+
+    <table style="width:100%; border-collapse:collapse; font-size:14px; margin-bottom:20px;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="border:1px solid #ddd;padding:8px;">#</th>
+          <th style="border:1px solid #ddd;padding:8px;text-align:right;">الصنف</th>
+          <th style="border:1px solid #ddd;padding:8px;">الكمية</th>
+          <th style="border:1px solid #ddd;padding:8px;">السعر</th>
+          <th style="border:1px solid #ddd;padding:8px;">الإجمالي</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+
+    <div style="text-align:left; font-size:18px; font-weight:bold; color:#0b5ed7; margin-top:10px;">
+      الإجمالي الكلي: ${order.total} ريال
+    </div>
+
+    <div style="text-align:center; margin-top:30px; font-size:12px; color:#666; border-top:1px dashed #ccc; padding-top:10px;">
+      شكراً لتسوقكم من ثلاجة الشيخ للتجارة والتبريد — للتواصل: ${phone}
+    </div>
+  `;
+
+  document.body.appendChild(invoiceDiv);
+  try {
+    await html2pdf()
+      .set({
+        margin: 10,
+        filename: `فاتورة_${order.orderNumber}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      })
+      .from(invoiceDiv)
+      .save();
+  } finally {
+    document.body.removeChild(invoiceDiv);
+  }
+}
+
+function renderAdminOrders() {
+  const container = document.getElementById("admin-orders-list");
+  if (!container) return;
+
+  const orders = getSavedOrders();
+  if (!orders.length) {
+    container.innerHTML = `<p>لا توجد طلبات محفوظة بعد.</p>`;
+    return;
+  }
+
+  container.innerHTML = orders
+    .map(
+      (o) => `
+      <div class="order-card">
+        <div class="order-card-meta">
+          <strong>رقم الطلب:</strong> ${o.orderNumber} | <strong>الإجمالي:</strong> ${o.total} ريال<br>
+          <strong>العميل:</strong> ${o.customerName} — ${o.customerAddress}<br>
+          <small>${o.dateStr} - ${o.timeStr}</small>
+        </div>
+        <div class="order-card-actions">
+          <button type="button" class="btn-primary" onclick="reprintOrderInvoice('${o.orderNumber}')">📄 طباعة / PDF</button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
+function reprintOrderInvoice(orderNumber) {
+  const order = getSavedOrders().find((o) => o.orderNumber === orderNumber);
+  if (order) downloadInvoicePDF(order);
+}
+
+async function sendToWhatsApp() {
+  if (!Array.isArray(cart) || cart.length === 0) {
+    alert("السلة فارغة! أضف منتجات أولاً.");
+    return;
+  }
+
+  const customerName = document.getElementById("customer-name")?.value.trim() || "عميل";
+  const customerAddress = document.getElementById("customer-address")?.value.trim() || "غير محدد";
+  const phone = document.getElementById("s-phone")?.value.trim() || "967771148996";
+
+  const now = new Date();
+  const orderNumber =
+    "SH-" +
+    now.getFullYear().toString().slice(-2) +
+    String(now.getMonth() + 1).padStart(2, "0") +
+    String(now.getDate()).padStart(2, "0") +
+    "-" +
+    Math.floor(1000 + Math.random() * 9000);
+
+  const dateStr = now.toLocaleDateString("ar-YE");
+  const timeStr = now.toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit" });
+
+  let total = 0;
+  let whatsappItems = "";
+  const itemsSnapshot = cart.map((item) => {
+    const qty = Number(item.qty || item.quantity || 1);
+    const price = Number(item.price) || 0;
+    const subtotal = qty * price;
+    total += subtotal;
+    whatsappItems += `- ${item.name} (${qty}) = ${subtotal} ريال%0A`;
+    return { ...item, qty, price };
+  });
+
+  const orderRecord = {
+    orderNumber,
+    dateStr,
+    timeStr,
+    customerName,
+    customerAddress,
+    phone,
+    total,
+    items: itemsSnapshot
+  };
+
+  saveOrderToHistory(orderRecord);
+  await downloadInvoicePDF(orderRecord);
+
+  const msg =
+    `*طلب إلكتروني جديد - ثلاجة الشيخ*%0A` +
+    `رقم الطلب: *${orderNumber}*%0A` +
+    `التاريخ: ${dateStr} | الوقت: ${timeStr}%0A` +
+    `----------------------%0A` +
+    `الاسم: ${customerName}%0A` +
+    `العنوان: ${customerAddress}%0A` +
+    `----------------------%0A` +
+    `${whatsappItems}` +
+    `----------------------%0A` +
+    `*الإجمالي: ${total} ريال*%0A` +
+    `(تم تحميل الفاتورة PDF على الجهاز)`;
+
+  window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
+}
+
+document.addEventListener("DOMContentLoaded", renderAdminOrders);
