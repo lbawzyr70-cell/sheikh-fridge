@@ -129,6 +129,7 @@
     <div class="admin-tabs">
       <button class="tab-btn active" onclick="switchAdminTab('products', this)">المنتجات</button>
       <button class="tab-btn" onclick="switchAdminTab('offers', this)">العروض والهاشتاجات</button>
+      <button class="tab-btn" onclick="switchAdminTab('orders', this)">الطلبات والفواتير</button>
       <button class="tab-btn" onclick="switchAdminTab('settings', this)">الإعدادات والشعار</button>
     </div>
 
@@ -168,6 +169,15 @@
         <button type="submit" class="btn-primary">إضافة العرض</button>
       </form>
       <div id="admin-offers-list" class="admin-list"></div>
+    </div>
+
+    <!-- تبويب الطلبات والفواتير (جديد) -->
+    <div id="tab-orders" class="admin-tab">
+      <div class="orders-toolbar">
+        <h3>سجل الطلبات والفواتير</h3>
+        <button type="button" class="btn-secondary" onclick="renderAdminOrders()">تحديث القائمة</button>
+      </div>
+      <div id="admin-orders-list" class="admin-orders-list"></div>
     </div>
 
     <!-- تبويب الإعدادات والشعار -->
@@ -215,9 +225,10 @@
     </div>
   </footer>
 
- 
-  
+  <!-- مكتبة إنشاء فاتورة PDF بدعم ممتاز للعربية -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
